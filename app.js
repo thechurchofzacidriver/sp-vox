@@ -544,8 +544,8 @@
   let micBusy = false, recTimer = 0;
   const idleRec = () => { clearInterval(recTimer); $('micBtn').classList.remove('on'); $('micBtn').textContent = '🎙 ضبط صدای من'; };
   // After a take, hold the first chord so it is heard without touching anything else.
-  function hearTake() {
-    status('صدای شما لوپ شد'); playNewPhrase('ضبط شد؛ دارید صدای خودتان را می‌شنوید (Esc = توقف)');
+  function hearTake(label = 'صدای شما لوپ شد', msg = 'ضبط شد؛ دارید صدای خودتان را می‌شنوید (Esc = توقف)') {
+    status(label); playNewPhrase(msg);
     if (!counts.size) {
       live.hold = true; releaseChord(); chordIdx = 0; $$('#chords button')[0].classList.add('on');
       chordNotes = SP_VOX_CARRIER.voicing(p.root, p.scale, SP_VOX_CARRIER.DEFAULT_PROGS[0], false);
@@ -553,7 +553,22 @@
       paint();
     }
   }
-  const MIC_ERRORS = { NotAllowedError: 'اجازهٔ میکروفون داده نشده؛ از آیکون کنار نوار آدرس «Allow» کنید', NotFoundError: 'هیچ میکروفونی پیدا نشد', NotReadableError: 'میکروفون در اختیار برنامهٔ دیگری است' };
+  // typed sentence → built-in formant voice → same path as a recording
+  async function speak(sing) {
+    const text = $('sayText').value.trim();
+    if (!text) { toast('اول جمله را بنویسید'); $('sayText').focus(); return; }
+    await initAudio();
+    const chord = SP_VOX_CARRIER.voicing(p.root, p.scale, SP_VOX_CARRIER.DEFAULT_PROGS[0], false);
+    const notes = sing ? chord.map((n) => { let hz = midiHz(n); while (hz > 260) hz /= 2; while (hz < 110) hz *= 2; return hz; }).sort((a, b) => a - b) : null;
+    if (!TextVoice.phonemes(text).length) { toast('این متن خوانده نمی‌شود'); return; }
+    const data = TextVoice.render(text, ctx.sampleRate, { notes });
+    const buf = ctx.createBuffer(1, data.length, ctx.sampleRate);
+    buf.getChannelData(0).set(data);
+    recorder.setPhraseBuffer(buf);
+    hearTake('جملهٔ نوشته‌شده لوپ شد', 'جمله ساخته شد (Esc = توقف)');
+  }
+
+  const MIC_ERRORS = { NotAllowedError: 'اجازهٔ میکروفون داده نشده؛ از آیکون کنار نوار آدرس «Allow» کنید', NotFoundError: 'میکروفونی وصل نیست؛ جمله را بنویسید و «بگو» را بزنید، یا فایل بدهید', NotReadableError: 'میکروفون در اختیار برنامهٔ دیگری است' };
   async function toggleRecord() {
     if (micBusy) return;
     micBusy = true;
@@ -743,6 +758,9 @@
     $('scale').addEventListener('change', key);
 
     click('micBtn', toggleRecord);
+    click('sayBtn', () => speak(false));
+    click('singBtn', () => speak(true));
+    $('sayText').addEventListener('keydown', (e) => { if (e.key === 'Enter') speak(false); });
     click('liveBtn', toggleLive);
     click('loopBtn', async () => {
       await initAudio();
