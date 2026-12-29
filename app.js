@@ -255,7 +255,7 @@
     add('carKnobs', param('detune', 'DETUNE', 0, 50, (v) => Math.round(v) + ' ct', { step: 1 }));
     add('carKnobs', param('noise', 'AIR', 0, 1, pct));
     add('carKnobs', param('width', 'WIDTH', 0, 1, pct, { color: '#a78bfa', set: (v) => { p.width = v; dragPans.length = 0; sendPans(); refresh('width'); } }));
-    add('carKnobs', param('release', 'RELEASE', 0.03, 2, (v) => v.toFixed(2) + ' s'));
+    add('carKnobs', param('release', 'DECAY', 0.03, 2, (v) => v.toFixed(2) + ' s'));
     add('carKnobs', param('attackMs', 'ATTACK', 1, 60, (v) => Math.round(v) + ' ms', { step: 1 }));
     add('carKnobs', param('releaseMs', 'HOLD', 10, 300, (v) => Math.round(v) + ' ms', { step: 1 }));
   }

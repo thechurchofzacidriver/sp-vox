@@ -1,7 +1,7 @@
 'use strict';
 /* Copied strategy from thechurchofzacidriver/sp-chroma-djs | path: sw.js
    Updated for SP-VOX v4. */
-const CACHE_NAME = 'sp-vox-v6.0.0';
+const CACHE_NAME = 'sp-vox-v6.0.1';
 const ASSETS = [
   './',
   './index.html',
