@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="fa" dir="ltr">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0d0b0e">
-  <title>SP-VOX — سینت ووکودر</title>
+  <title>SP-VOX — Vocal Synth</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./assets/icon-192.png">
   <link rel="stylesheet" href="./styles.css">
@@ -17,55 +17,57 @@
 <main class="console">
   <header class="bar">
     <div class="logo"><b>VOX</b><small>SP · VOCAL SYNTHESIZER</small></div>
-    <div class="snaps" id="snaps" aria-label="اسنپ‌شات‌ها"></div>
-    <button class="btn red" id="snapSave" title="وضعیت فعلی را روی یک اسنپ‌شات ذخیره کن">ذخیره</button>
-    <div class="stepper" title="تمپو"><button class="btn" id="bpmDown">−</button><output id="bpmVal">112</output><span>BPM</span><button class="btn" id="bpmUp">+</button></div>
-    <button class="btn violet" id="seqBtn">▶ آکوردها</button>
-    <button class="btn green" id="drumBtn">درام</button>
-    <span class="grow" id="status">آماده</span>
-    <button class="btn red" id="panicBtn" title="Esc">■ توقف همه</button>
-    <button class="btn" id="fullBtn" title="تمام‌صفحه">⛶</button>
-    <a class="btn gold" id="helpLink" href="./guide.html" target="_blank" rel="noopener" title="راهنما">؟ راهنما</a>
+    <div class="snaps" id="snaps" aria-label="Scenes"></div>
+    <button class="btn gold" id="diceBtn" title="Random safe sound (R)">🎲</button>
+    <button class="btn green" id="safeBtn" title="Limit extreme ranges">SAFE</button>
+    <button class="btn red" id="snapSave" title="Save current sound to a scene">SAVE</button>
+    <div class="stepper" title="Tempo"><button class="btn" id="bpmDown">−</button><output id="bpmVal">112</output><span>BPM</span><button class="btn" id="bpmUp">+</button></div>
+    <button class="btn violet" id="seqBtn">▶ CHORDS</button>
+    <button class="btn green" id="drumBtn">DRUMS</button>
+    <span class="grow" id="status">ready</span>
+    <button class="btn red" id="panicBtn" title="Esc">■ STOP</button>
+    <button class="btn" id="fullBtn" title="Fullscreen">⛶</button>
+    <a class="btn gold" id="helpLink" href="./guide.html" target="_blank" rel="noopener" title="HELP">? HELP</a>
     <button class="btn" id="midiBtn">MIDI</button>
-    <button class="btn red" id="wavBtn">● ضبط WAV</button>
-    <a class="btn gold" id="wavLink" download="sp-vox.wav" hidden>دانلود</a>
-    <button class="btn" id="exportBtn" title="خروجی پریست JSON">⤓ JSON</button>
-    <label class="btn" title="ورود پریست JSON">⤒ JSON<input type="file" id="importInput" accept=".json,application/json" hidden></label>
-    <button class="btn" id="shareBtn">لینک</button>
+    <button class="btn red" id="wavBtn">● REC WAV</button>
+    <a class="btn gold" id="wavLink" download="sp-vox.wav" hidden>Download</a>
+    <button class="btn" id="exportBtn" title="Export preset">⤓ JSON</button>
+    <label class="btn" title="Import preset">⤒ JSON<input type="file" id="importInput" accept=".json,application/json" hidden></label>
+    <button class="btn" id="shareBtn">LINK</button>
   </header>
 
   <section class="panel p-in">
-    <h2>گفتار <small id="phraseInfo"></small></h2>
-    <button class="btn record" id="micBtn">🎙 ضبط صدای من</button>
+    <h2>VOICE IN <small id="phraseInfo"></small></h2>
+    <button class="btn record" id="micBtn">🎙 RECORD MY VOICE</button>
     <div class="row">
-      <button class="btn gold" id="liveBtn">زنده</button>
-      <label class="btn">فایل<input type="file" id="fileInput" accept="audio/*" hidden></label>
-      <button class="btn green" id="demoBtn">نمونه</button>
-      <button class="btn violet" id="loopBtn">▶ لوپ</button>
+      <button class="btn gold" id="liveBtn">LIVE</button>
+      <label class="btn">FILE<input type="file" id="fileInput" accept="audio/*" hidden></label>
+      <button class="btn green" id="demoBtn">DEMO</button>
+      <button class="btn violet" id="loopBtn">▶ LOOP</button>
     </div>
     <div class="row say">
-      <input type="text" id="sayText" dir="auto" maxlength="120" placeholder="بنویسید: salAm donyA" aria-label="متن جمله">
-      <button class="btn green" id="sayBtn">بگو</button>
-      <button class="btn violet" id="singBtn">بخوان</button>
+      <input type="text" id="sayText" dir="auto" maxlength="120" value="ye zarre sedA ro kamesh mikoni?" placeholder="type finglish: salAm donyA" aria-label="Phrase text">
+      <button class="btn green" id="sayBtn">SAY</button>
+      <button class="btn violet" id="singBtn">SING</button>
     </div>
-    <canvas id="wave" aria-label="موج جمله"></canvas>
+    <canvas id="wave" aria-label="Phrase waveform"></canvas>
     <div class="faders" id="faders"></div>
   </section>
 
   <section class="panel p-mouth">
     <div class="hero" id="pitchHost"></div>
     <div class="mouth-wrap">
-      <canvas id="mouth" aria-label="دهان VOX: بکشید؛ چپ و راست فرمانت، بالا و پایین پیچ"></canvas>
+      <canvas id="mouth" aria-label="VOX mouth: drag across for formant, up and down for pitch"></canvas>
       <div class="mouth-tools">
         <div class="seg" id="bands"><button data-v="16">16</button><button data-v="24">24</button><button data-v="32">32</button></div>
         <button class="btn" id="linkBtn">⇄ LINK</button>
         <button class="btn violet" id="freezeBtn">❄ Freeze</button>
       </div>
-      <div class="voice-bar" title="روی دهان بکشید: ↔ فرمانت · ↕ پیچ">
-        <span>ووکودر</span><input type="range" id="voiceMix" min="0" max="100" value="0" aria-label="ترکیب ووکودر و صدای خودم"><span>صدای خودم</span>
-        <button class="btn gold" id="harmBtn">هارمونی</button>
+      <div class="voice-bar" title="drag the mouth: ↔ formant · ↕ pitch">
+        <span>VOCODER</span><input type="range" id="voiceMix" min="0" max="100" value="0" aria-label="Vocoder / voice mix"><span>MY VOICE</span>
+        <button class="btn gold" id="harmBtn">HARMONY</button>
         <button class="btn" id="flatBtn">FLATTEN</button>
-        <button class="btn violet" id="tuneBtn" title="تیون سخت روی گام انتخابی">TUNE</button>
+        <button class="btn violet" id="tuneBtn" title="Hard tune to the key">TUNE</button>
         <output id="pitchNow"></output>
       </div>
     </div>
@@ -73,39 +75,39 @@
   </section>
 
   <section class="panel p-color">
-    <h2>رنگ و خروجی</h2>
+    <h2>COLOR & OUT</h2>
     <div class="knobs" id="colorKnobs"></div>
     <div class="row"><span class="lbl">PUSH</span><div class="seg" id="pushMode"><button data-v="limit">LIMIT</button><button data-v="clip">CLIP</button></div></div>
   </section>
 
   <section class="panel p-seq">
     <div class="row">
-      <h2>سکوئنسر</h2>
-      <div class="seg" id="lanes"><button data-v="formant">فرمانت</button><button data-v="unvoiced">صامت</button><button data-v="pan">پَن</button></div>
-      <button class="btn violet" id="laneOn">روشن</button>
+      <h2>SEQUENCER</h2>
+      <div class="seg" id="lanes"><button data-v="formant">FORMANT</button><button data-v="unvoiced">CONSONANT</button><button data-v="pan">PAN</button></div>
+      <button class="btn violet" id="laneOn">ON</button>
       <div class="seg" id="seqDiv"><button data-v="1">1/16</button><button data-v="2">1/8</button></div>
       <span class="grow"></span>
-      <button class="btn" id="seqRand">تاس</button><button class="btn" id="seqClear">صفر</button>
+      <button class="btn" id="seqRand">RANDOM</button><button class="btn" id="seqClear">CLEAR</button>
     </div>
     <div class="grid16" id="grid16"></div>
   </section>
 
   <section class="panel p-tape">
-    <div class="row"><h2>نوار</h2><div class="seg" id="ips"><button data-v="7.5">7.5</button><button data-v="15">15 ips</button></div><span class="grow"></span>
-      <div class="seg" id="delayMode"><button data-v="off">بی‌دیلی</button><button data-v="slap">Slap</button><button data-v="ping">Ping</button></div></div>
+    <div class="row"><h2>TAPE</h2><div class="seg" id="ips"><button data-v="7.5">7.5</button><button data-v="15">15 ips</button></div><span class="grow"></span>
+      <div class="seg" id="delayMode"><button data-v="off">NO DELAY</button><button data-v="slap">Slap</button><button data-v="ping">Ping</button></div></div>
     <div class="knobs" id="tapeKnobs"></div>
   </section>
 
   <section class="panel p-harm">
-    <div class="row"><h2>حامل</h2><div class="seg" id="waveSel"><button data-v="0">اره</button><button data-v="1">مربع</button><button data-v="2">پالس</button><button data-v="3">مثلث</button></div></div>
-    <div class="harm-body"><canvas id="arc" aria-label="نقشهٔ استریوی صداها"></canvas><div class="knobs" id="carKnobs"></div></div>
+    <div class="row"><h2>CARRIER</h2><div class="seg" id="waveSel"><button data-v="0">SAW</button><button data-v="1">SQR</button><button data-v="2">PULSE</button><button data-v="3">TRI</button></div></div>
+    <div class="harm-body"><canvas id="arc" aria-label="Stereo voice map"></canvas><div class="knobs" id="carKnobs"></div></div>
   </section>
 
   <section class="panel p-play">
     <div class="play-side">
       <div class="row">
-        <select id="root" aria-label="نت پایه"></select>
-        <select id="scale" aria-label="گام"><option value="minor">مینور</option><option value="major">ماژور</option><option value="dorian">دورین</option><option value="phrygian">فریژین</option></select>
+        <select id="root" aria-label="Root note"></select>
+        <select id="scale" aria-label="Scale"><option value="minor">MINOR</option><option value="major">MAJOR</option><option value="dorian">DORIAN</option><option value="phrygian">PHRYGIAN</option></select>
         <button class="btn gold" id="holdBtn">Hold</button>
         <button class="btn" id="octDown">Z −</button><output id="octVal"></output><button class="btn" id="octUp">X +</button>
       </div>
@@ -116,7 +118,7 @@
         <button class="pad" id="fx-sweep">SWEEP <kbd>9</kbd></button>
       </div>
     </div>
-    <div class="keys" id="keys" aria-label="کیبورد"></div>
+    <div class="keys" id="keys" aria-label="Keyboard"></div>
   </section>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

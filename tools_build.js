@@ -2,7 +2,7 @@
    node tools_build.js */
 const fs = require('fs');
 const files = { core: 'vocoder-core.js', vocoder: 'vocoder-worklet.js', voiceCore: 'voice-core.js',
-  voice: 'voice-worklet.js', sat: 'dsp-worklet.js', capture: 'capture-worklet.js' };
+  voice: 'voice-worklet.js', sat: 'dsp-worklet.js', capture: 'capture-worklet.js', guard: 'guard-worklet.js' };
 const src = {};
 for (const [k, f] of Object.entries(files)) src[k] = fs.readFileSync(`${__dirname}/engine/${f}`, 'utf8');
 fs.writeFileSync(`${__dirname}/engine/worklets-inline.js`,

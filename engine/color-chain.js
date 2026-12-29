@@ -89,7 +89,13 @@ window.SP_VOX_COLOR = (() => {
       set(fbL.gain, ping ? 0.55 : 0);
       set(fbR.gain, ping ? 0.55 : 0);
     }
-    return { input, output, carrierIn: carIn, carrierOut: wobble, pan: panner.pan, update, perform };
+    // stop: drop every feedback tail; the next update() restores the delay
+    function flush() {
+      const t = ctx.currentTime;
+      [send, fbL, fbR, throwSend, throwFb].forEach((g) => { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(0, t); });
+      setTimeout(() => throwFb.gain.setValueAtTime(0.6, ctx.currentTime), 1500);
+    }
+    return { flush, input, output, carrierIn: carIn, carrierOut: wobble, pan: panner.pan, update, perform };
   }
 
   /* Final stage after the SP-GRAVITY master: up to +12 dB into a clipper or a limiter. */

@@ -15,7 +15,7 @@ URL = f'http://127.0.0.1:{srv.server_address[1]}/'
 # taps the signal that reaches the speakers so the test can measure it
 TAP = """(() => { const orig = AudioNode.prototype.connect;
   AudioNode.prototype.connect = function (d, ...r) {
-    if (d instanceof AudioDestinationNode && this instanceof WaveShaperNode) {
+    if (d instanceof AudioDestinationNode && this.__final) {
       const a = this.context.createAnalyser(); a.fftSize = 2048; orig.call(this, a); window.__tap = a; }
     return orig.call(this, d, ...r); }; })()"""
 RMS = """() => { const b = new Float32Array(2048); window.__tap.getFloatTimeDomainData(b);
@@ -80,6 +80,16 @@ async def main():
                 await pg.keyboard.down('KeyA'); off = await level(pg); await pg.keyboard.up('KeyA')
                 print('  offline reload, output rms:', round(off, 4)); assert off > 0.01
                 await pg.context.set_offline(False)
+            if w == 1366 and h == 650:
+                # Space must silence everything, loop included; dice must always give a sane level
+                await pg.click('#seqBtn'); await pg.click('#drumBtn'); await pg.wait_for_timeout(1500)
+                await pg.keyboard.press('Space'); await pg.wait_for_timeout(1200)
+                stopped = await level(pg, 2000); print('  after Space:', round(stopped, 6)); assert stopped < 1e-4
+                await pg.click('#seqBtn'); await pg.click('#drumBtn')
+                got = []
+                for _ in range(8):
+                    await pg.click('#diceBtn'); await pg.wait_for_timeout(2500); got.append(await level(pg, 2000))
+                print('  dice levels:', [round(v, 3) for v in got]); assert min(got) > 0.03 and max(got) < 0.35
             print('  console errors:', errors); assert not errors
             await pg.close()
         await br.close()
