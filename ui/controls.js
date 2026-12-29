@@ -71,19 +71,34 @@ window.SP_VOX_UI = (() => {
     el.className = 'knob';
     el.dataset.key = o.key;
     const color = o.color || '#eba848';
+    const at = (deg, r) => { const a = (deg - 90) * Math.PI / 180; return [(60 + Math.cos(a) * r).toFixed(1), (58 + Math.sin(a) * r).toFixed(1)]; };
+    let scale = '';
+    for (let i = 0; i <= 20; i++) {
+      const big = i % 5 === 0, d = -135 + i * 13.5, [x1, y1] = at(d, big ? 43 : 45), [x2, y2] = at(d, 50);
+      scale += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${big ? '#e9e2d8' : '#6b6370'}" stroke-width="${big ? 1.6 : 0.8}"/>`;
+    }
+    // end and centre values printed around the dial, like a hardware panel
+    const short = (v) => o.fmt(v).replace(/ (dB|st|ct|ms|kHz|s)$/, '').replace(/x$/, '');
+    for (const [d, v, anchor] of [[-135, o.min, 'end'], [0, (o.min + o.max) / 2, 'middle'], [135, o.max, 'start']]) {
+      const [x, y] = at(d, d ? 55 : 54);
+      scale += `<text x="${x}" y="${d ? +y + 6 : y}" text-anchor="${anchor}" class="k-mark">${short(v)}</text>`;
+    }
+    const small = /colorKnobs|carKnobs/.test(host.id);
     el.innerHTML = `<span class="k-label">${o.label}</span>
-      <svg viewBox="0 0 100 92" aria-hidden="true">
-        <path d="M19 79 A44 44 0 1 1 81 79" fill="none" stroke="#342a36" stroke-width="9" stroke-linecap="round"/>
-        <path class="arc" d="M19 79 A44 44 0 1 1 81 79" fill="none" stroke="${color}" stroke-width="9" stroke-linecap="round" pathLength="100"/>
-        <circle cx="50" cy="48" r="30" fill="#241d29" stroke="#4a3d4e"/>
-        <line class="needle" x1="50" y1="23" x2="50" y2="38" stroke="${color}" stroke-width="5" stroke-linecap="round"/>
+      <svg viewBox="${small ? '8 6 104 98' : '-4 -2 128 108'}" aria-hidden="true">${scale}
+        <path class="arc" d="M34.6 83.4 A36 36 0 1 1 85.4 83.4" fill="none" stroke="${color}" stroke-width="4" stroke-linecap="round" pathLength="100"/>
+        <ellipse cx="60" cy="64" rx="32" ry="31" fill="#000" opacity=".55"/>
+        <circle cx="60" cy="58" r="31" fill="url(#kRim)"/>
+        <circle cx="60" cy="58" r="28" fill="none" stroke="#141117" stroke-width="3" stroke-dasharray="2.2 2.2"/>
+        <circle cx="60" cy="58" r="24" fill="url(#kBody)" stroke="#0b090d"/>
+        <line class="needle" x1="60" y1="35" x2="60" y2="47" stroke="${color}" stroke-width="4" stroke-linecap="round"/>
       </svg><span class="k-val" data-val></span>`;
     host.appendChild(el);
     const arc = el.querySelector('.arc'), needle = el.querySelector('.needle');
     return control(el, Object.assign({}, o, {
       draw: (n) => {
         arc.setAttribute('stroke-dasharray', `${Math.max(0.01, n * 100)} 200`);
-        needle.setAttribute('transform', `rotate(${-135 + n * 270} 50 48)`);
+        needle.setAttribute('transform', `rotate(${-135 + n * 270} 60 58)`);
       }
     }));
   }
@@ -93,7 +108,8 @@ window.SP_VOX_UI = (() => {
     el.className = 'fader';
     el.dataset.key = o.key;
     el.innerHTML = `<span class="f-label">${o.label}</span><span class="f-val" data-val></span>
-      <div class="f-track"><div class="f-fill"></div><div class="f-gr"></div><div class="f-cap"></div></div>`;
+      <div class="f-body"><div class="f-scale">${[1, 0.75, 0.5, 0.25, 0].map((n) => `<i>${o.fmt(o.min + n * (o.max - o.min)).replace(/ dB$|%$/, '')}</i>`).join('')}</div>
+      <div class="f-track"><div class="f-fill"></div><div class="f-gr"></div><div class="f-cap"></div></div></div>`;
     host.appendChild(el);
     const fill = el.querySelector('.f-fill'), cap = el.querySelector('.f-cap');
     const c = control(el, Object.assign({}, o, {

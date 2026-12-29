@@ -9,5 +9,6 @@
 - [x] **Phase 5 — v4 one-screen console**: VOX mouth, Gate/Comp on the modulator, linked Pitch/Formant, BODY/HIGH/MAGIC/PUSH, tape + synced delay, 3-lane sequencer, stereo carrier map, persistent snapshots, lossless WAV.
 - [x] Pitch shifting of the voice itself, flatten, and harmonies generated from the voice.
 - [x] Draggable voices.
-- [ ] Extra LFOs, MIDI learn.
+- [x] Phase 6 — hard tune, performance pads, one-tap recording, hardware look.
+- [ ] Extra LFOs, MIDI learn (pads over MIDI).
 - [ ] Listening tests on real Persian speech and tuning on real phones.

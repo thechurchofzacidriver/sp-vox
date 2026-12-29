@@ -10,15 +10,21 @@
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <radialGradient id="kBody" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#6d6673"/><stop offset=".45" stop-color="#332d39"/><stop offset="1" stop-color="#100d13"/></radialGradient>
+  <linearGradient id="kRim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9d3dc"/><stop offset=".5" stop-color="#57505e"/><stop offset="1" stop-color="#1b171f"/></linearGradient>
+</defs></svg>
 <main class="console">
   <header class="bar">
-    <div class="logo">SP·<b>VOX</b></div>
+    <div class="logo"><b>VOX</b><small>SP · VOCAL SYNTHESIZER</small></div>
     <div class="snaps" id="snaps" aria-label="اسنپ‌شات‌ها"></div>
     <button class="btn red" id="snapSave" title="وضعیت فعلی را روی یک اسنپ‌شات ذخیره کن">ذخیره</button>
     <div class="stepper" title="تمپو"><button class="btn" id="bpmDown">−</button><output id="bpmVal">112</output><span>BPM</span><button class="btn" id="bpmUp">+</button></div>
     <button class="btn violet" id="seqBtn">▶ آکوردها</button>
     <button class="btn green" id="drumBtn">درام</button>
     <span class="grow" id="status">آماده</span>
+    <button class="btn red" id="panicBtn" title="Esc">■ توقف همه</button>
+    <button class="btn" id="fullBtn" title="تمام‌صفحه">⛶</button>
     <button class="btn" id="midiBtn">MIDI</button>
     <button class="btn red" id="wavBtn">● ضبط WAV</button>
     <a class="btn gold" id="wavLink" download="sp-vox.wav" hidden>دانلود</a>
@@ -29,8 +35,8 @@
 
   <section class="panel p-in">
     <h2>گفتار <small id="phraseInfo"></small></h2>
+    <button class="btn record" id="micBtn">🎙 ضبط صدای من</button>
     <div class="row">
-      <button class="btn red" id="micBtn">● ضبط</button>
       <button class="btn gold" id="liveBtn">زنده</button>
       <label class="btn">فایل<input type="file" id="fileInput" accept="audio/*" hidden></label>
       <button class="btn green" id="demoBtn">نمونه</button>
@@ -53,6 +59,7 @@
         <span>ووکودر</span><input type="range" id="voiceMix" min="0" max="100" value="0" aria-label="ترکیب ووکودر و صدای خودم"><span>صدای خودم</span>
         <button class="btn gold" id="harmBtn">هارمونی</button>
         <button class="btn" id="flatBtn">FLATTEN</button>
+        <button class="btn violet" id="tuneBtn" title="تیون سخت روی گام انتخابی">TUNE</button>
         <output id="pitchNow"></output>
       </div>
     </div>
@@ -97,6 +104,11 @@
         <button class="btn" id="octDown">Z −</button><output id="octVal"></output><button class="btn" id="octUp">X +</button>
       </div>
       <div class="chords" id="chords"></div>
+      <div class="pads">
+        <button class="pad" id="fx-stutter">STUTTER <kbd>7</kbd></button>
+        <button class="pad" id="fx-echo">ECHO THROW <kbd>8</kbd></button>
+        <button class="pad" id="fx-sweep">SWEEP <kbd>9</kbd></button>
+      </div>
     </div>
     <div class="keys" id="keys" aria-label="کیبورد"></div>
   </section>

@@ -36,4 +36,5 @@ near(f0(run({ flatten: true, flatHz: 110 }).l), 110, 'flatten');
 const h = run({ voices: [{ hz: 225, pan: 1 }] });
 const e = (b) => b.reduce((s, v) => s + v * v, 0);
 assert(e(h.r) > e(h.l) * 1.2, 'harmony voice panned right'); console.log('harmony voice pans right');
+near(f0(run({ tune: true, retuneMs: 0, scale: [0, 2, 4, 5, 7, 9, 11] }).l), 146.83, 'hard tune snaps 150 Hz to D3');
 console.log('VOICE TESTS PASSED');

@@ -1,7 +1,7 @@
 'use strict';
 /* Copied strategy from thechurchofzacidriver/sp-chroma-djs | path: sw.js
    Updated for SP-VOX v4. */
-const CACHE_NAME = 'sp-vox-v4.1.0';
+const CACHE_NAME = 'sp-vox-v5.0.0';
 const ASSETS = [
   './',
   './index.html',
@@ -17,6 +17,8 @@ const ASSETS = [
   './engine/recorder.js',
   './engine/drum-lite.js',
   './engine/color-chain.js',
+  './assets/Orbitron-700.woff2',
+  './assets/Orbitron-900.woff2',
   './engine/voice-core.js',
   './engine/voice-worklet.js',
   './engine/worklets-inline.js',

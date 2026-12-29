@@ -36,7 +36,26 @@ window.SP_VOX_COLOR = (() => {
     makeup.connect(tape); tape.connect(bump); bump.connect(tapeLp);
 
     const panner = ctx.createStereoPanner(), output = gain(1);
-    tapeLp.connect(panner); panner.connect(output);
+    // momentary performance FX: sweep filter and tempo stutter
+    const sweep = filter('lowpass', 20000, 6), chop = gain(1), chopDepth = gain(0), chopLfo = ctx.createOscillator();
+    chopLfo.type = 'square'; chopLfo.frequency.value = 8; chopLfo.connect(chopDepth); chopDepth.connect(chop.gain); chopLfo.start();
+    tapeLp.connect(sweep); sweep.connect(chop); chop.connect(panner); panner.connect(output);
+    const throwSend = gain(0), throwDelay = ctx.createDelay(2), throwFb = gain(0.6);
+    chop.connect(throwSend); throwSend.connect(throwDelay); throwDelay.connect(throwFb); throwFb.connect(throwDelay); throwDelay.connect(output);
+    function perform(name, on, bpm) {
+      const t = ctx.currentTime;
+      if (name === 'stutter') {
+        chopLfo.frequency.setValueAtTime(bpm / 15, t); // 1/16 notes
+        chop.gain.setTargetAtTime(on ? 0.5 : 1, t, 0.004);
+        chopDepth.gain.setTargetAtTime(on ? 0.5 : 0, t, 0.004);
+      } else if (name === 'sweep') {
+        sweep.frequency.cancelScheduledValues(t);
+        sweep.frequency.setTargetAtTime(on ? 220 : 20000, t, on ? 0.45 : 0.06);
+      } else if (name === 'echo') {
+        throwDelay.delayTime.setValueAtTime(Math.min(1.9, 45 / bpm), t); // dotted eighth
+        throwSend.gain.setTargetAtTime(on ? 0.8 : 0, t, 0.01);
+      }
+    }
 
     // slap = one repeat in the centre; ping-pong = alternating, with feedback
     const send = gain(0), dl = ctx.createDelay(2), dr = ctx.createDelay(2), fbL = gain(0), fbR = gain(0);
@@ -70,7 +89,7 @@ window.SP_VOX_COLOR = (() => {
       set(fbL.gain, ping ? 0.55 : 0);
       set(fbR.gain, ping ? 0.55 : 0);
     }
-    return { input, output, carrierIn: carIn, carrierOut: wobble, pan: panner.pan, update };
+    return { input, output, carrierIn: carIn, carrierOut: wobble, pan: panner.pan, update, perform };
   }
 
   /* Final stage after the SP-GRAVITY master: up to +12 dB into a clipper or a limiter. */

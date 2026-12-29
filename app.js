@@ -5,7 +5,7 @@
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const UI = SP_VOX_UI, VIS = SP_VOX_VISUALS;
-  const STORE = 'sp-vox-snapshots-v4';
+  const STORE = 'sp-vox-snapshots-v5';
 
   const BASE = {
     bands: 16, wave: 0, pitch: 0, formantSemis: 0, link: false,
@@ -14,7 +14,7 @@
     detune: 12, noise: 0.08, release: 0.22, width: 0.6,
     body: 0.5, high: 0.55, magic: 0.25, push: 0.2, pushMode: 'limit', drive: 0.22, space: 0.25,
     ips: 15, wow: 0.12, flutter: 0.08, tapeSat: 0.2, delayMode: 'off', delayMix: 0.3,
-    voice: 0, harmony: false, flatten: false,
+    voice: 0, harmony: false, flatten: false, tune: false, retuneMs: 0,
     bpm: 112, root: 9, scale: 'minor',
     seqSmoothMs: 35, fSeqDiv: 1,
     fSeqOn: false, fSeq: new Array(16).fill(0),
@@ -25,11 +25,12 @@
   const FACTORY = [
     { label: 'روشن فارسی', bands: 24, unvoiced: 0.42, high: 0.65, gateDb: -60, compThresh: -22, detune: 10 },
     { label: 'ربات کلاسیک', bands: 16, pitch: -2, formantSemis: -2, link: true, unvoiced: 0.18, drive: 0.36, detune: 6, magic: 0.35 },
-    { label: 'بیت گلیچ', bands: 24, wave: 2, formantSemis: 1, delayMode: 'slap', magic: 0.55, fSeqOn: true,
-      fSeq: [0, 4, -3, 7, 0, 2, -5, 9, 0, 5, -2, 10, -4, 3, 6, -6], pSeqOn: true,
+    { label: 'بیت گلیچ', bands: 24, wave: 0, formantSemis: 0, delayMode: 'slap', magic: 0.55, fSeqOn: true,
+      fSeq: [0, 2, -2, 3, 0, 1, -3, 4, 0, 2, -1, 4, -2, 1, 3, -3], pSeqOn: true,
       pSeq: [-8, 8, -8, 8, 0, 0, -10, 10, -8, 8, -8, 8, 0, 0, 10, -10] },
     { label: 'باس عمیق', wave: 1, pitch: -5, formantSemis: -5, link: true, body: 0.75, high: 0.4, drive: 0.48, detune: 18, release: 0.28, ips: 7.5, tapeSat: 0.45 },
-    { label: 'پد فضایی', bands: 32, wave: 3, formantSemis: 3, detune: 26, noise: 0.18, release: 0.9, space: 0.7, width: 1, delayMode: 'ping', wow: 0.35, gateDb: -72 }
+    { label: 'پد فضایی', bands: 32, wave: 3, formantSemis: 3, detune: 26, noise: 0.18, release: 0.9, space: 0.7, width: 1, delayMode: 'ping', wow: 0.35, gateDb: -72 },
+    { label: 'Believe', voice: 1, tune: true, retuneMs: 0, high: 0.7, magic: 0.45, delayMode: 'slap', delayMix: 0.18, scale: 'minor' }
   ];
 
   // Anything from storage, a file or a link goes through here.
@@ -44,7 +45,7 @@
     const ranges = { pitch: [-12, 12], formantSemis: [-12, 12], gateDb: [-72, -6], compThresh: [-36, 0], vol: [0, 1],
       unvoiced: [0, 1], unvoicedFreq: [2500, 7500], attackMs: [1, 60], releaseMs: [10, 300], detune: [0, 50], noise: [0, 1],
       release: [0.03, 2], width: [0, 1], body: [0, 1], high: [0, 1], magic: [0, 1], push: [0, 1], drive: [0, 1], space: [0, 1],
-      voice: [0, 1], wow: [0, 1], flutter: [0, 1], tapeSat: [0, 1], delayMix: [0, 0.8], bpm: [60, 160], root: [0, 11], seqSmoothMs: [4, 180] };
+      retuneMs: [0, 200], voice: [0, 1], wow: [0, 1], flutter: [0, 1], tapeSat: [0, 1], delayMix: [0, 0.8], bpm: [60, 160], root: [0, 11], seqSmoothMs: [4, 180] };
     for (const k in ranges) out[k] = clamp(out[k], ranges[k][0], ranges[k][1]);
     out.pitch = Math.round(out.pitch);
     out.root = Math.round(out.root);
@@ -61,7 +62,7 @@
   let snapshots = FACTORY.map((s) => ({ label: s.label, data: sanitize(s) }));
   try {
     const saved = JSON.parse(localStorage.getItem(STORE));
-    if (Array.isArray(saved)) saved.slice(0, 5).forEach((s, i) => { if (s && s.data) snapshots[i].data = sanitize(s.data, snapshots[i].data); });
+    if (Array.isArray(saved)) saved.slice(0, snapshots.length).forEach((s, i) => { if (s && s.data) snapshots[i].data = sanitize(s.data, snapshots[i].data); });
   } catch (e) {}
 
   let p = sanitize(snapshots[0].data);
@@ -188,7 +189,8 @@
     const map = pans();
     voice.port.postMessage({
       gateDb: p.gateDb <= -71.5 ? -90 : p.gateDb, compDb: p.compThresh,
-      semis: p.pitch, formant: ratio(), flatten: p.flatten, flatHz: midiHz(48 + p.root),
+      semis: p.pitch, formant: ratio(), flatten: p.flatten, tune: p.tune, retuneMs: p.retuneMs,
+      scale: SP_VOX_CARRIER.SCALES[p.scale].map((n) => (n + p.root) % 12), flatHz: midiHz(48 + p.root),
       voices: p.harmony && p.voice > 0 ? Object.keys(map).map(Number).sort((a, b) => a - b).slice(0, 6).map((n) => ({ hz: midiHz(n), pan: map[n] })) : []
     });
   }
@@ -266,7 +268,7 @@
     on('linkBtn', p.link); on('freezeBtn', live.freeze); on('holdBtn', live.hold);
     on('seqBtn', live.seqOn); on('drumBtn', live.drumOn);
     on('snapSave', live.saveArmed);
-    on('harmBtn', p.harmony); on('flatBtn', p.flatten);
+    on('harmBtn', p.harmony); on('flatBtn', p.flatten); on('tuneBtn', p.tune);
     $('voiceMix').value = Math.round(p.voice * 100);
     on('laneOn', p[LANES[live.lane].on]);
     on('loopBtn', recorder && recorder.isPlaying());
@@ -539,20 +541,42 @@
     } finally { liveBusy = false; }
   }
 
-  let micBusy = false;
+  let micBusy = false, recTimer = 0;
+  const idleRec = () => { clearInterval(recTimer); $('micBtn').classList.remove('on'); $('micBtn').textContent = '🎙 ضبط صدای من'; };
+  // After a take, hold the first chord so it is heard without touching anything else.
+  function hearTake() {
+    status('صدای شما لوپ شد'); playNewPhrase('ضبط شد؛ دارید صدای خودتان را می‌شنوید (Esc = توقف)');
+    if (!counts.size) {
+      live.hold = true; releaseChord(); chordIdx = 0; $$('#chords button')[0].classList.add('on');
+      chordNotes = SP_VOX_CARRIER.voicing(p.root, p.scale, SP_VOX_CARRIER.DEFAULT_PROGS[0], false);
+      chordNotes.forEach((n) => pressNote(n, 0.72));
+      paint();
+    }
+  }
+  const MIC_ERRORS = { NotAllowedError: 'اجازهٔ میکروفون داده نشده؛ از آیکون کنار نوار آدرس «Allow» کنید', NotFoundError: 'هیچ میکروفونی پیدا نشد', NotReadableError: 'میکروفون در اختیار برنامهٔ دیگری است' };
   async function toggleRecord() {
     if (micBusy) return;
     micBusy = true;
-    const idle = () => { $('micBtn').classList.remove('on'); $('micBtn').textContent = '● ضبط'; };
     try {
       await initAudio();
-      if (recorder.isMicRecording()) { recorder.stopMicRecord(); idle(); return; }
-      stopLive();
+      if (recorder.isMicRecording()) { recorder.stopMicRecord(); idleRec(); return; }
+      stopLive(); releaseAll();
       const ok = await recorder.startMicRecord(
-        () => { idle(); status('موتور صدا فعال'); playNewPhrase('جمله ضبط شد'); },
-        () => { idle(); toast('میکروفون در دسترس نیست'); });
-      if (ok) { $('micBtn').classList.add('on'); $('micBtn').textContent = '■ توقف'; status('در حال ضبط'); paint(); }
+        () => { idleRec(); hearTake(); },
+        (err) => { idleRec(); toast(MIC_ERRORS[err && err.name] || 'ضبط ناموفق بود'); });
+      if (ok) {
+        const t0 = Date.now();
+        const tickRec = () => { $('micBtn').textContent = '■ تمام شد (' + Math.max(0, 10 - Math.floor((Date.now() - t0) / 1000)) + ')'; };
+        $('micBtn').classList.add('on'); tickRec(); recTimer = setInterval(tickRec, 250);
+        status('در حال ضبط؛ حرف بزنید'); paint();
+      }
     } finally { micBusy = false; }
+  }
+
+  function panic() {
+    live.seqOn = live.drumOn = live.freeze = live.hold = false;
+    if (recorder) recorder.stopPhrase();
+    stopLive(); releaseAll(); updateClock(); apply(); paint();
   }
 
   /* ===== presets ===== */
@@ -640,6 +664,44 @@
       apply(); paint();
     });
 
+    click('tuneBtn', async () => {
+      await initAudio(); p.tune = !p.tune;
+      if (p.tune) { p.flatten = false; if (p.voice < 0.05) p.voice = 1; }
+      apply(); paint();
+    });
+
+    // performance pads: held = on. Space = freeze, 6/7/8 = stutter, echo, sweep; 1-5 and 0 = scenes
+    const fx = async (name, on) => {
+      const el = $('fx-' + name);
+      el.classList.toggle('on', on);
+      if (on) await initAudio();
+      if (color) color.perform(name, el.classList.contains('on'), p.bpm);
+    };
+    ['stutter', 'echo', 'sweep'].forEach((name) => {
+      const el = $('fx-' + name);
+      el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); fx(name, true); });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => el.addEventListener(ev, () => fx(name, false)));
+    });
+    const FXKEYS = { Digit7: 'stutter', Digit8: 'echo', Digit9: 'sweep' };
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('select,input')) return;
+      const scene = /^Digit([1-6])$/.exec(e.code);
+      if (scene) $$('#snaps button')[scene[1] - 1].click();
+      else if (FXKEYS[e.code]) fx(FXKEYS[e.code], true);
+      else if (e.code === 'Space') { e.preventDefault(); $('freezeBtn').click(); }
+      else if (e.code === 'Escape') panic();
+    });
+    window.addEventListener('keyup', (e) => {
+      if (FXKEYS[e.code]) fx(FXKEYS[e.code], false);
+      if (e.code === 'Space') e.preventDefault();
+    });
+    window.addEventListener('blur', () => ['stutter', 'echo', 'sweep'].forEach((n) => fx(n, false)));
+    click('panicBtn', panic);
+    click('fullBtn', () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen().catch(() => toast('تمام‌صفحه ممکن نیست'));
+    });
+
     // drag a voice on the stereo map to place it; double click restores the automatic spread
     const map = $('arc');
     let held = null;
@@ -676,7 +738,7 @@
     click('octDown', () => setOctave(-1));
     click('octUp', () => setOctave(1));
     SP_VOX_CARRIER.ROOTS.forEach((name, i) => $('root').add(new Option(name, i)));
-    const key = () => { p.root = +$('root').value; p.scale = $('scale').value; releaseChord(); renderChords(); };
+    const key = () => { p.root = +$('root').value; p.scale = $('scale').value; releaseChord(); renderChords(); sendVoice(); };
     $('root').addEventListener('change', key);
     $('scale').addEventListener('change', key);
 

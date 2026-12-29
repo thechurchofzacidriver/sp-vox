@@ -9,7 +9,8 @@
     const minP = Math.floor(sr / 600), maxP = Math.min(Math.floor(sr / 70), LAT - 100);
     let now = 0, period = Math.round(sr * 0.008), voiced = false, lastMark = 0, hop = 0;
     const marks = [];
-    let params = { semis: 0, formant: 1, flatten: false, flatHz: 110, voices: [] };
+    let tunedMidi = null;
+    let params = { tune: false, retuneMs: 0, scale: [0, 2, 3, 5, 7, 8, 10], semis: 0, formant: 1, flatten: false, flatHz: 110, voices: [] };
     const next = new Float64Array(MAX_VOICES + 1);
 
     function setParams(p) {
@@ -84,6 +85,18 @@
       return Math.max(24, T);
     }
 
+    // nearest note of the key; retuneMs 0 snaps at once (the "Believe" effect)
+    function tuned(hz, grainSec) {
+      const midi = 69 + 12 * Math.log2(hz / 440);
+      let target = Math.round(midi), best = Infinity;
+      for (let n = Math.floor(midi) - 3; n <= Math.ceil(midi) + 3; n++) {
+        if (params.scale.indexOf(((n % 12) + 12) % 12) >= 0 && Math.abs(n - midi) < best) { best = Math.abs(n - midi); target = n; }
+      }
+      const k = params.retuneMs > 0 ? 1 - Math.exp(-grainSec * 1000 / params.retuneMs) : 1;
+      tunedMidi = tunedMidi === null ? target : tunedMidi + (target - tunedMidi) * k;
+      return 440 * Math.pow(2, (tunedMidi - 69) / 12);
+    }
+
     function processBlock(input, left, right, len) {
       for (let s = 0; s < len; s++) {
         const x = input[s];
@@ -93,7 +106,8 @@
         const sung = sr / period;
         const list = params.voices;
         if (now >= next[0]) {
-          const hz = (params.flatten ? params.flatHz : sung) * Math.pow(2, params.semis / 12);
+          const base = params.flatten ? params.flatHz : params.tune && voiced ? tuned(sung, period / sr) : sung;
+          const hz = base * Math.pow(2, params.semis / 12);
           const g = list.length ? 0.7 : 0.9;
           next[0] = now + grain(now, hz, g, g);
         }
