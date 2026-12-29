@@ -255,7 +255,7 @@ window.SP_VOX_RECORDER = (() => {
     /* Record the master output as raw PCM (no lossy codec) and write a 16-bit WAV */
     let capNode = null, capChunks = null, capReady = null;
 
-    async function startOutputRecord(masterNode, onReady) {
+    async function startOutputRecord(masterNode, onReady, bitDepth = 16) {
       if (!ctx.audioWorklet) return false;
       if (!capReady) capReady = ctx.audioWorklet.addModule(window.__SPVOX_CAPTURE_URL || './engine/capture-worklet.js');
       try { await capReady; } catch (e) { capReady = null; return false; }
@@ -274,7 +274,11 @@ window.SP_VOX_RECORDER = (() => {
         const buf = ctx.createBuffer(2, len, ctx.sampleRate);
         let at = 0;
         for (const c of chunks) { buf.getChannelData(0).set(c.l, at); buf.getChannelData(1).set(c.r, at); at += c.l.length; }
-        onReady(encodeWav16(buf), buf.duration);
+        const wav = window.SP_VOX_WAV;
+        const out = bitDepth !== 16 && wav
+          ? new Blob([wav.encodeWav([buf.getChannelData(0), buf.getChannelData(1)], buf.sampleRate, bitDepth)], { type: 'audio/wav' })
+          : encodeWav16(buf);
+        onReady(out, buf.duration);
       };
       masterNode.connect(node);
       node.connect(ctx.destination); // keeps the node pulled; it outputs silence

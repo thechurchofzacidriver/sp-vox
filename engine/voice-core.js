@@ -1,32 +1,54 @@
 'use strict';
 /* SP-VOX — the voice itself: monophonic TD-PSOLA pitch / formant shifter with flatten and harmony.
+   v7.1 M4: octave-guard autocorrelation, 5-period median, voiced hysteresis (0.5/0.35),
+   confidence output, voiceLatency ('full' | 'low').
    Pure DSP, no Web Audio. */
 (function (root) {
-  const MAX_VOICES = 6, SIZE = 16384, MASK = SIZE - 1, LAT = 1400;
+  const MAX_VOICES = 6, SIZE = 16384, MASK = SIZE - 1;
 
-  function createVoice(sr) {
+  function median5(arr, count) {
+    if (count <= 0) return 0;
+    const tmp = [];
+    for (let i = 0; i < count; i++) tmp.push(arr[i]);
+    tmp.sort((a, b) => a - b);
+    return tmp[Math.floor(tmp.length / 2)];
+  }
+
+  function createVoice(sr, options) {
+    const opts = options || {};
     const inp = new Float32Array(SIZE), outL = new Float32Array(SIZE), outR = new Float32Array(SIZE);
-    const minP = Math.floor(sr / 600), maxP = Math.min(Math.floor(sr / 70), LAT - 100);
-    let now = 0, period = Math.round(sr * 0.008), voiced = false, lastMark = 0, hop = 0;
+    const minP = Math.floor(sr / 600);
+    let latencyMode = opts.voiceLatency === 'low' ? 'low' : 'full';
+    let LAT = latencyMode === 'low' ? 700 : 1400;
+    let maxP = latencyMode === 'low' ? Math.min(Math.floor(sr / 100), LAT - 100) : Math.min(Math.floor(sr / 70), LAT - 100);
+
+    let now = 0, period = Math.round(sr * 0.008), voiced = false, conf = 0, lastMark = 0, hop = 0;
+    const periodHist = new Float32Array(5);
+    let periodCount = 0, periodIdx = 0;
     const marks = [];
     let tunedMidi = null;
-    let params = { tune: false, retuneMs: 0, scale: [0, 2, 3, 5, 7, 8, 10], semis: 0, formant: 1, flatten: false, flatHz: 110, voices: [] };
+    let params = { tune: false, retuneMs: 0, scale: [0, 2, 3, 5, 7, 8, 10], semis: 0, formant: 1, flatten: false, flatHz: 110, voices: [], voiceLatency: latencyMode };
     const next = new Float64Array(MAX_VOICES + 1);
+    const corr = new Float32Array(1500);
 
     function setParams(p) {
       params = Object.assign({}, params, p);
       params.formant = Math.max(0.5, Math.min(2, +params.formant || 1));
       params.voices = (params.voices || []).slice(0, MAX_VOICES);
+      if (p && (p.voiceLatency === 'full' || p.voiceLatency === 'low') && p.voiceLatency !== latencyMode) {
+        latencyMode = p.voiceLatency;
+        LAT = latencyMode === 'low' ? 700 : 1400;
+        maxP = latencyMode === 'low' ? Math.min(Math.floor(sr / 100), LAT - 100) : Math.min(Math.floor(sr / 70), LAT - 100);
+      }
     }
 
-    // normalised autocorrelation on the last window; the shortest strong lag wins
-    const corr = new Float32Array(maxP + 2);
+    // Normalised autocorrelation with octave guard, 5-period median, and voiced hysteresis (0.5 / 0.35)
     function detect() {
       const W = 1024, start = now - W - maxP;
       if (start < 0) return;
       let e0 = 0;
       for (let i = 0; i < W; i += 2) { const a = inp[(start + maxP + i) & MASK]; e0 += a * a; }
-      if (e0 / (W / 2) < 1e-6) { voiced = false; return; }
+      if (e0 / (W / 2) < 1e-6) { voiced = false; conf = 0; return; }
       let best = 0;
       for (let lag = minP; lag <= maxP; lag++) {
         let c = 0, e1 = 0;
@@ -37,10 +59,30 @@
         corr[lag] = c / Math.sqrt(e0 * e1 + 1e-12);
         if (corr[lag] > best) best = corr[lag];
       }
-      voiced = best > 0.45;
+      conf = Math.max(0, Math.min(1, best));
+      // Hysteresis: enter > 0.5, exit < 0.35
+      if (!voiced && best > 0.5) voiced = true;
+      else if (voiced && best < 0.35) voiced = false;
       if (!voiced) return;
+
+      // Octave guard: among candidates >= 0.85 * best, pick smallest peak with corr >= 0.9 * best
+      // and corr(lag) >= 0.95 * corr(2 * lag) when 2 * lag fits inside maxP.
+      let picked = -1;
       for (let lag = minP + 1; lag < maxP; lag++) {
-        if (corr[lag] > best * 0.9 && corr[lag] >= corr[lag - 1] && corr[lag] >= corr[lag + 1]) { period = lag; return; }
+        const c = corr[lag];
+        if (c < best * 0.85) continue;
+        if (c >= corr[lag - 1] && c >= corr[lag + 1]) {
+          const dbl = lag * 2;
+          const dblOk = dbl > maxP || c >= 0.95 * corr[dbl];
+          if (c >= best * 0.9 && dblOk) { picked = lag; break; }
+          if (picked < 0) picked = lag;
+        }
+      }
+      if (picked > 0) {
+        periodHist[periodIdx] = picked;
+        periodIdx = (periodIdx + 1) % 5;
+        if (periodCount < 5) periodCount++;
+        period = Math.round(median5(periodHist, periodCount));
       }
     }
 
@@ -73,7 +115,6 @@
       if (m) {
         const half = Math.round(P / f);
         const norm = Math.min(2, T / half);
-        // grains are written ahead of the read head by the largest half length
         for (let k = -half; k < half; k++) {
           const pos = m.at + k * f, i = Math.floor(pos), fr = pos - i;
           const s = inp[i & MASK] * (1 - fr) + inp[(i + 1) & MASK] * fr;
@@ -85,7 +126,6 @@
       return Math.max(24, T);
     }
 
-    // nearest note of the key; retuneMs 0 snaps at once (the "Believe" effect)
     function tuned(hz, grainSec) {
       const midi = 69 + 12 * Math.log2(hz / 440);
       let target = Math.round(midi), best = Infinity;
@@ -126,7 +166,15 @@
       }
     }
 
-    return { setParams, processBlock, pitchHz: () => (voiced ? sr / period : 0), latency: LAT + maxP * 2 };
+    return {
+      setParams,
+      processBlock,
+      pitchHz: () => (voiced ? sr / period : 0),
+      getConf: () => conf,
+      isVoiced: () => voiced,
+      getLatencyMode: () => latencyMode,
+      get latency() { return LAT + maxP * 2; }
+    };
   }
 
   const api = { createVoice, MAX_VOICES };

@@ -1,28 +1,35 @@
-# SP-VOX — سینت ووکودر
+# SP-VOX — Vocal Synth (v7.2)
 
-سینت ووکودر ۱۶/۲۴/۳۲ بانده آفلاین تحت وب برای پیوستن به خانواده سازهای `SP-GRAVITY`، `SP-CHROMA DJS` و `CHROMA Hybrid`.
+Offline-first 16/24/32-band channel vocoder synthesizer with pure JS DSP cores, render-thread modulation matrix, 3-slot insert FX rack, and 40 curated presets.
 
-## اجرا
-بدون ابزار build: `index.html` را مستقیم باز کنید. برای نصب آفلاین، روی HTTPS یا `localhost` سرو کنید. اگر فایلی در `engine/` که worklet است تغییر کرد، `node tools_build.js` را اجرا کنید.
-
-
+## Run
+No build step: open `index.html` directly from disk (`file://`) or serve locally:
 ```bash
 python3 -m http.server 8000
 ```
-
-## تست هسته DSP
+Whenever a worklet or core file under `engine/` changes, regenerate inline sources:
 ```bash
-node tests/core.test.js
-python3 tests/ui_smoke.py   # به playwright و chromium نیاز دارد
+node tools_build.js
 ```
 
-## مسیر سیگنال
-- گفتار (ضبط، فایل، نمونه یا میکروفون زنده) → Gate → Comp → بانک تحلیل + مسیر صامت‌ها
-- حامل استریوی ۸ صدا → Wow/Flutter → بانک بازسازی با شیفت فرمانت (`0.5x – 2.0x`)
-- اشباع `SP-GRAVITY` → BODY / HIGH / MAGIC → اشباع نوار → پَن → دیلی Slap/Ping-Pong → `autoMix.fxIn` و `space.input`
-- مستر `auto-mix` → PUSH (Limit یا Clip) → خروجی و ضبط WAV (PCM خام، ۱۶ بیت)
+## Node Tests
+```bash
+node tests/core.test.js
+node tests/carrier.test.js
+node tests/voice.test.js
+node tests/map-arp.test.js
+node tests/mod.test.js
+node tests/tone.test.js
+node tests/presets-fx.test.js
+node tests/registry.test.js
+node tests/migration.test.js
+node tests/guard.test.js
+node tests/text.test.js
+node tests/pans.test.js
+```
 
-## منابع استفاده‌شده
-- `engine/auto-mix.js`، `engine/space-engine.js`، `engine/dsp-worklet.js` و فونت وزیرمتن از `sp-gravity`
-- منطق PolyBLEP، سرقت صدا و کیبورد از `Hybrid-Web-Synthesizer/index.html` (بدون کپی از `web/` یا `Source/`)
-- `encodeWav16`، `LIMITER_CEIL`، `SCALES`/`ROOTS`، `voicing`/`name` و راهبرد `sw.js` از `sp-chroma-djs`
+## Signal Path (v7.1)
+- Modulator (recorded, file, text-voice, or live mic with EC/NS/AGC disabled) → Gate/Comp → Analysis bank + UV detector v2 + TD-PSOLA voice shifter
+- Carrier (8-voice PolyBLEP v2 / external file or live mic + tanh 2x drive) → Wow/Flutter → Synthesis bank (`formantShift`, `bandOffset`, `dynDepth`, `envTilt`, `bandLevels[32]`)
+- 3-part mixer (`vocLevel` + `voiceLevel` + dry `carrierLevel`) → `SP-GRAVITY` saturator → Insert FX rack (`pre`) → Single-pivot Tone (1 kHz) → BODY / HIGH / MAGIC → Tape → Pan → Synced Delay → Insert FX rack (`post`) → `autoMix.fxIn` & `space.input`
+- Master `auto-mix` → PUSH (Limit/Clip) → Guard (`sp-vox-guard`) → Output & WAV recorder

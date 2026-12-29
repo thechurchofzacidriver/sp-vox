@@ -38,3 +38,49 @@ const e = (b) => b.reduce((s, v) => s + v * v, 0);
 assert(e(h.r) > e(h.l) * 1.2, 'harmony voice panned right'); console.log('harmony voice pans right');
 near(f0(run({ tune: true, retuneMs: 0, scale: [0, 2, 4, 5, 7, 9, 11] }).l), 146.83, 'hard tune snaps 150 Hz to D3');
 console.log('VOICE TESTS PASSED');
+
+/* ===== v7.1 M4 Voice Intelligence Tests ===== */
+(function testM4Voice() {
+  const assert = require('assert');
+  const VC = require('../engine/voice-core.js');
+  const sr = 48000;
+
+  function testSawOctave(targetHz, vibHz, noiseAmp) {
+    const v = VC.createVoice(sr, { voiceLatency: 'full' });
+    const len = sr; // 1 second
+    const inp = new Float32Array(len), outL = new Float32Array(len), outR = new Float32Array(len);
+    let phase = 0;
+    let seed = 42;
+    const rnd = () => { seed = (Math.imul(1664525, seed) + 1013904223) >>> 0; return (seed / 4294967296) * 2 - 1; };
+    for (let i = 0; i < len; i++) {
+      const f = targetHz * (1 + vibHz * Math.sin(2 * Math.PI * 5 * i / sr));
+      phase = (phase + f / sr) % 1;
+      inp[i] = (phase * 2 - 1) * 0.6 + rnd() * noiseAmp;
+    }
+    const blk = 128;
+    let octErr = 0, checks = 0;
+    for (let pos = 0; pos + blk <= len; pos += blk) {
+      v.processBlock(inp.subarray(pos, pos + blk), outL.subarray(pos, pos + blk), outR.subarray(pos, pos + blk), blk);
+      if (pos > sr * 0.35 && v.isVoiced()) {
+        const hz = v.pitchHz();
+        const ratio = hz / targetHz;
+        if (ratio > 1.6 || ratio < 0.625) octErr++;
+        checks++;
+      }
+    }
+    assert(checks > 10, `expected voiced frames for ${targetHz}Hz`);
+    assert.strictEqual(octErr, 0, `${targetHz}Hz sawtooth produced ${octErr} octave errors`);
+    return v.getConf();
+  }
+
+  const c110 = testSawOctave(110, 0.015, 0.02);
+  const c220 = testSawOctave(220, 0.015, 0.02);
+  console.log(`PASS [M4.4]: octave guard 0 errors (110Hz conf=${c110.toFixed(2)}, 220Hz conf=${c220.toFixed(2)})`);
+
+  // Low-latency mode cuts latency roughly in half
+  const vFull = VC.createVoice(sr, { voiceLatency: 'full' });
+  const vLow = VC.createVoice(sr, { voiceLatency: 'low' });
+  assert(vLow.latency < vFull.latency, `low latency (${vLow.latency}) must be < full (${vFull.latency})`);
+  console.log(`PASS [M4.5]: voiceLatency low=${vLow.latency} < full=${vFull.latency} samples`);
+})();
+console.log('ALL M4 VOICE TESTS PASSED');

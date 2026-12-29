@@ -285,12 +285,8 @@ registerProcessor('sp-vox-carrier', SpVoxCarrierProcessor);
   async function create(ctx, dest) {
     if (ctx.audioWorklet) {
       try {
-        const blob = new Blob([CARRIER_WORKLET_CODE], { type: 'application/javascript' });
-        const url = location.protocol === 'file:'
-          ? 'data:text/javascript;charset=utf-8,' + encodeURIComponent(CARRIER_WORKLET_CODE)
-          : URL.createObjectURL(blob);
-        await ctx.audioWorklet.addModule(url);
-        URL.revokeObjectURL(url);
+        await ctx.audioWorklet.addModule(window.__SPVOX_CARRIER_CORE_URL || './engine/carrier-core.js');
+        await ctx.audioWorklet.addModule(window.__SPVOX_CARRIER_WORKLET_URL || './engine/carrier-worklet.js');
         const node = new AudioWorkletNode(ctx, 'sp-vox-carrier', {
           numberOfInputs: 0,
           numberOfOutputs: 1,
@@ -302,7 +298,14 @@ registerProcessor('sp-vox-carrier', SpVoxCarrierProcessor);
           noteOn: (note, vel = 0.8) => node.port.postMessage({ type: 'noteOn', note, vel }),
           noteOff: (note) => node.port.postMessage({ type: 'noteOff', note }),
           allNotesOff: () => node.port.postMessage({ type: 'allNotesOff' }),
-          setParams: (p) => node.port.postMessage(Object.assign({ type: 'params' }, p)),
+          setParams: (p) => {
+            node.port.postMessage(Object.assign({ type: 'params' }, p));
+            // the worklet re-reads these AudioParams every block, so they must carry the value too
+            ['cutoff', 'res', 'fmAmt', 'pw', 'noise', 'detune'].forEach((k) => {
+              const a = node.parameters.get(k);
+              if (a && Number.isFinite(p[k])) a.setTargetAtTime(p[k], ctx.currentTime, 0.015);
+            });
+          },
           setPans: (pans) => node.port.postMessage({ type: 'pans', pans })
         };
       } catch (e) {

@@ -26,14 +26,14 @@
     <button class="btn green" id="drumBtn">DRUMS</button>
     <span class="grow" id="status">ready</span>
     <button class="btn red" id="panicBtn" title="Esc">■ STOP</button>
-    <button class="btn" id="fullBtn" title="Fullscreen">⛶</button>
-    <a class="btn gold" id="helpLink" href="./guide.html" target="_blank" rel="noopener" title="HELP">? HELP</a>
-    <button class="btn" id="midiBtn">MIDI</button>
     <button class="btn red" id="wavBtn">● REC WAV</button>
     <a class="btn gold" id="wavLink" download="sp-vox.wav" hidden>Download</a>
-    <button class="btn" id="exportBtn" title="Export preset">⤓ JSON</button>
-    <label class="btn" title="Import preset">⤒ JSON<input type="file" id="importInput" accept=".json,application/json" hidden></label>
-    <button class="btn" id="shareBtn">LINK</button>
+    <button class="btn gold" id="mixDrawerBtn" title="External carrier, 3-part mixer, Tone">MIX</button>
+    <button class="btn gold" id="synthDrawerBtn" title="Carrier filter, envelope, unison, arpeggiator">SYNTH</button>
+    <button class="btn violet" id="modDrawerBtn" title="Modulation matrix (8 slots) &amp; MIDI learn">MOD</button>
+    <button class="btn violet" id="fxDrawerBtn" title="3 insert effects">FX</button>
+    <button class="btn green" id="presetsBtn" title="Browse 40 presets">PRESETS</button>
+    <button class="btn" id="moreDrawerBtn" title="MIDI, A/B, undo, files, help">⋯ MORE</button>
   </header>
 
   <section class="panel p-in">
@@ -62,6 +62,16 @@
         <div class="seg" id="bands"><button data-v="16">16</button><button data-v="24">24</button><button data-v="32">32</button></div>
         <button class="btn" id="linkBtn">⇄ LINK</button>
         <button class="btn violet" id="freezeBtn">❄ Freeze</button>
+      </div>
+      <div class="bank-row" id="bankRow" aria-label="Vocoder bank controls">
+        <label class="mini" title="Minimum band frequency (Hz)">MIN <input type="range" id="minFreqIn" min="40" max="500" step="5" value="100"><output id="minFreqVal">100</output></label>
+        <label class="mini" title="Maximum band frequency (Hz)">MAX <input type="range" id="maxFreqIn" min="2000" max="16000" step="100" value="8000"><output id="maxFreqVal">8k</output></label>
+        <label class="mini" title="Filterbank Q scale">Q <input type="range" id="qScaleIn" min="0.5" max="2.5" step="0.05" value="1"><output id="qScaleVal">1.0</output></label>
+        <label class="mini" title="DYN (expand): 0=carrier, 1=vocoder, 2=expand">DYN <input type="range" id="dynDepthIn" min="0" max="2" step="0.02" value="1"><output id="dynDepthVal">1.0</output></label>
+        <label class="mini" title="Envelope tilt: +1 = high bands faster">TILT <input type="range" id="envTiltIn" min="-1" max="1" step="0.05" value="0"><output id="envTiltVal">0</output></label>
+        <div class="seg" id="hfMode" title="HF consonant mode"><button data-v="0">OFF</button><button data-v="1">SW</button><button data-v="2">DIR</button></div>
+        <label class="mini" title="Sibilance ducking">EXC <input type="range" id="sibExcIn" min="0" max="1" step="0.02" value="0"><output id="sibExcVal">0</output></label>
+        <div class="stepper mini-step" title="Band offset"><button class="btn" id="offDown">−</button><output id="offVal">0</output><button class="btn" id="offUp">+</button></div>
       </div>
       <div class="voice-bar" title="drag the mouth: ↔ formant · ↕ pitch">
         <span>VOCODER</span><input type="range" id="voiceMix" min="0" max="100" value="0" aria-label="Vocoder / voice mix"><span>MY VOICE</span>
@@ -121,11 +131,86 @@
     <div class="keys" id="keys" aria-label="Keyboard"></div>
   </section>
 </main>
+<aside class="drawer" id="mixDrawer" hidden aria-label="Mix and external carrier drawer">
+  <div class="drawer-head"><b>MIX &amp; EXT CARRIER</b><button class="btn drawer-close" id="mixDrawerClose">×</button></div>
+  <div class="drawer-row">
+    <span class="lbl">CARRIER</span>
+    <div class="seg" id="carrierSource"><button data-v="synth">SYNTH</button><button data-v="file">FILE</button><button data-v="live">LIVE</button></div>
+    <label class="btn">LOAD<input type="file" id="extFileInput" accept="audio/*" hidden></label>
+  </div>
+  <div class="drawer-sliders">
+    <label>EXT DRV <input type="range" id="extDriveIn" min="0" max="1" step="0.01" value="0.3"><output id="extDriveVal">30%</output></label>
+    <label>EXT GAIN <input type="range" id="extGainIn" min="0" max="2" step="0.02" value="1"><output id="extGainVal">100%</output></label>
+    <label>VOC <input type="range" id="vocLevelIn" min="0" max="1.5" step="0.01" value="1"><output id="vocLevelVal">100%</output></label>
+    <label>VOICE <input type="range" id="voiceLevelIn" min="0" max="1.2" step="0.01" value="0"><output id="voiceLevelVal">0%</output></label>
+    <label>CAR DRY <input type="range" id="carrierLevelIn" min="0" max="1" step="0.01" value="0"><output id="carrierLevelVal">0%</output></label>
+    <label>TONE <input type="range" id="toneIn" min="-1" max="1" step="0.02" value="0"><output id="toneVal">0.0</output></label>
+  </div>
+</aside>
+<aside class="drawer" id="modDrawer" hidden aria-label="Modulation matrix drawer">
+  <div class="drawer-head"><b>MOD MATRIX (8 SLOTS)</b><button class="btn drawer-close" id="modDrawerClose">×</button></div>
+  <div class="drawer-row">
+    <button class="btn red" id="midiLearnBtn" title="Click, then move a knob and send a MIDI CC">LEARN</button>
+    <label class="mini">BEND <input type="range" id="bendRangeIn" min="0" max="24" step="1" value="2"><output id="bendRangeVal">2 st</output></label>
+  </div>
+  <div class="mod-slots" id="modSlots"></div>
+  <div class="drawer-row" id="lfoShapes"></div>
+  <div class="drawer-sliders" id="lfoRows"></div>
+</aside>
+<aside class="drawer" id="synthDrawer" hidden aria-label="Synth drawer">
+  <div class="drawer-head"><b>SYNTH CARRIER</b><button class="btn drawer-close">×</button></div>
+  <div class="drawer-sliders" id="synthSliders"></div>
+  <div class="drawer-row"><button class="btn" id="monoBtn">MONO</button></div>
+  <div class="drawer-head"><b>ARPEGGIATOR</b></div>
+  <div class="drawer-row" id="arpRow"><button class="btn" id="arpOnBtn">ARP</button><button class="btn" id="arpLatchBtn">LATCH</button></div>
+  <div class="drawer-sliders" id="arpSliders"></div>
+</aside>
+<aside class="drawer" id="fxDrawer" hidden aria-label="Insert effects drawer">
+  <div class="drawer-head"><b>INSERT FX (3 SLOTS)</b><button class="btn drawer-close">×</button></div>
+  <div id="fxSlots"></div>
+</aside>
+<aside class="drawer" id="moreDrawer" hidden aria-label="More tools drawer">
+  <div class="drawer-head"><b>MORE</b><button class="btn drawer-close">×</button></div>
+  <div class="drawer-row">
+    <button class="btn" id="midiBtn">MIDI</button>
+    <button class="btn" id="abBtn" title="Toggle A/B comparison buffer">A/B</button>
+    <button class="btn" id="undoBtn" title="Undo preset change (20 steps)">↩ UNDO</button>
+    <button class="btn" id="bypassBtn" title="Hear your voice without the vocoder">BYPASS</button>
+  </div>
+  <div class="drawer-row">
+    <button class="btn" id="exportBtn" title="Export preset">⤓ JSON</button>
+    <label class="btn" title="Import preset">⤒ JSON<input type="file" id="importInput" accept=".json,application/json" hidden></label>
+    <button class="btn" id="shareBtn">COPY LINK</button>
+  </div>
+  <div class="drawer-row"><span class="lbl">REC WAV</span><select id="wavDepth" aria-label="WAV bit depth"><option value="16">16-bit</option><option value="24">24-bit</option><option value="32">32-bit float</option></select></div>
+  <div class="drawer-row">
+    <button class="btn" id="fullBtn">⛶ FULLSCREEN</button>
+    <a class="btn gold" id="helpLink" href="./guide.html" target="_blank" rel="noopener">? HELP</a>
+  </div>
+</aside>
+<aside class="drawer" id="presetsDrawer" hidden aria-label="Preset browser drawer">
+  <div class="drawer-head"><b>PRESETS (40)</b><button class="btn drawer-close" id="presetsClose">×</button></div>
+  <div class="drawer-row"><input type="search" id="presetSearch" placeholder="Search presets or tags..." style="flex:1;background:#0c0a10;color:#ece5dc;border:1px solid #ffffff22;border-radius:4px;padding:4px 6px;font-size:11px;"></div>
+  <div class="drawer-row" id="presetCats"></div>
+  <div class="preset-list" id="presetList"></div>
+</aside>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="./engine/auto-mix.js"></script>
 <script src="./engine/space-engine.js"></script>
+<script src="./engine/limits.js"></script>
 <script src="./engine/vocoder-core.js"></script>
+<script src="./engine/carrier-core.js"></script>
+<script src="./engine/sampler-core.js"></script>
+<script src="./engine/note-owner.js"></script>
+<script src="./engine/note-map.js"></script>
+<script src="./engine/arp.js"></script>
+<script src="./engine/mod-core.js"></script>
+<script src="./engine/fx-rack.js"></script>
+<script src="./engine/presets.js"></script>
 <script src="./engine/carrier.js"></script>
+<script src="./engine/wav-codec.js"></script>
+<script src="./engine/hq-core.js"></script>
+<script src="./engine/schedule.js"></script>
 <script src="./engine/recorder.js"></script>
 <script src="./engine/text-voice.js"></script>
 <script src="./engine/drum-lite.js"></script>
