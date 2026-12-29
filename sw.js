@@ -1,0 +1,59 @@
+'use strict';
+/* Copied strategy from thechurchofzacidriver/sp-chroma-djs | path: sw.js
+   Updated for SP-VOX v4. */
+const CACHE_NAME = 'sp-vox-v4.1.0';
+const ASSETS = [
+  './',
+  './index.html',
+  './styles.css',
+  './app.js',
+  './manifest.json',
+  './engine/auto-mix.js',
+  './engine/space-engine.js',
+  './engine/dsp-worklet.js',
+  './engine/vocoder-core.js',
+  './engine/vocoder-worklet.js',
+  './engine/carrier.js',
+  './engine/recorder.js',
+  './engine/drum-lite.js',
+  './engine/color-chain.js',
+  './engine/voice-core.js',
+  './engine/voice-worklet.js',
+  './engine/worklets-inline.js',
+  './engine/capture-worklet.js',
+  './ui/controls.js',
+  './ui/visuals.js',
+  './assets/Vazirmatn.woff2',
+  './assets/icon-192.png',
+  './assets/icon-512.png'
+];
+
+self.addEventListener('install', (e) => {
+  self.skipWaiting();
+  e.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
+  );
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET') return;
+  e.respondWith(
+    fetch(e.request)
+      .then((res) => {
+        if (res && res.status === 200 && e.request.url.startsWith(self.location.origin)) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(e.request, clone)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(e.request).then((cached) => cached || caches.match('./index.html')))
+  );
+});
