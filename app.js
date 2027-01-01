@@ -923,6 +923,20 @@
     stopLive(); releaseAll(); updateClock(); apply(); kill(true); paint();
   }
 
+  // Space = play / stop, the same as the other instruments (Esc stays a pure panic).
+  let spaceBusy = false;
+  async function spaceToggle() {
+    if (spaceBusy) return;
+    const sounding = !silenced && (live.seqOn || live.drumOn || live.freeze || live.hold || !!micStream || (recorder && recorder.isPlaying()) || noteOwner.activeNotes().length > 0);
+    if (sounding) { panic(); return; }
+    spaceBusy = true;
+    try {
+      await initAudio();
+      if (!recorder.getPhraseBuffer()) { $('sayText').value = DEMO; recorder.setPhraseBuffer(textBuffer(DEMO)); }
+      hearTake('looping', 'Playing (Space = stop)');
+    } finally { spaceBusy = false; }
+  }
+
   /* ===== presets ===== */
   function applyPreset(data) {
     const oldRoot = p.root, oldScale = p.scale;
@@ -1171,7 +1185,7 @@
       if (scene) $$('#snaps button')[scene[1] - 1].click();
       else if (FXKEYS[e.code]) fx(FXKEYS[e.code], true);
       else if (e.code === 'Digit0') $('freezeBtn').click();
-      else if (e.code === 'Space') { e.preventDefault(); panic(); }
+      else if (e.code === 'Space') { e.preventDefault(); spaceToggle(); }
     });
     window.addEventListener('keyup', (e) => {
       if (FXKEYS[e.code]) fx(FXKEYS[e.code], false);
